@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: request_board
+      POSTGRES_PASSWORD: request
+      POSTGRES_USER: request
+    ports:
+      - "54320:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U request -d request_board"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://request:request@db:5432/request_board
+      PORT: "3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    command: sh -c "npm run db:migrate && npm run db:seed && node dist/server.js"
+
+  test:
+    build: .
+    environment:
+      DATABASE_URL: postgres://request:request@db:5432/request_board
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "npm run db:migrate && npm test"
+
+volumes:
+  postgres-data:
