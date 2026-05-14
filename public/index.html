@@ -206,6 +206,20 @@
         });
       }
 
+      async function approveRequest(id) {
+        const response = await fetch(`/api/requests/${id}/approve`, {
+          method: 'POST',
+          headers: { 'x-user-id': currentUser },
+        });
+        const body = await response.json();
+        if (!response.ok) {
+          setMessage(body.error ?? 'Something went wrong');
+          return;
+        }
+        setMessage('');
+        await loadRequests();
+      }
+
       document.querySelectorAll('[data-user]').forEach((button) => {
         button.addEventListener('click', () => {
           currentUser = button.dataset.user;

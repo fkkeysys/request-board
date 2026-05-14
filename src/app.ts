@@ -55,6 +55,39 @@ export function createApp() {
     response.json({ users: result.rows });
   }));
 
+  app.post('/api/requests/:id/approve', asyncHandler(async (request, response) => {
+    const parsed = idParamSchema.safeParse(request.params.id);
+    if (!parsed.success) {
+      response.status(400).json({ error: 'Invalid request id' });
+      return;
+    }
+
+    const currentUser = await loadCurrentUser(request);
+    if (!currentUser) {
+      response.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    if (currentUser.role !== 'manager' && currentUser.role !== 'admin') {
+      response.status(403).json({ error: 'Forbidden' });
+      return;
+    }
+
+    const result = await pool.query(
+      `UPDATE approval_requests
+       SET status = 'approved', approved_by = $1, approved_at = now()
+       WHERE id = $2 AND status = 'pending'
+       RETURNING id`,
+      [currentUser.id, parsed.data],
+    );
+
+    if (result.rowCount === 0) {
+      response.status(409).json({ error: 'Request not found or already approved' });
+      return;
+    }
+
+    response.json({ ok: true });
+  }));
+
   app.get('/api/requests', asyncHandler(async (_request, response) => {
     const result = await pool.query(
       `SELECT
